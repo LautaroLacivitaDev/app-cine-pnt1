@@ -63,7 +63,27 @@
     </article>
 }
 
-@if (porFuncion.Count > 1)
+@if (Model.ItemsCandy.Count > 0)
+{
+    <section class="panel mb-3" aria-label="Candy">
+        <h2 class="fs-5 mb-3">Candy</h2>
+        <ul class="list-unstyled mb-2">
+            @foreach (var item in Model.ItemsCandy.OrderBy(i => i.ProductoCandy!.Nombre))
+            {
+                <li class="d-flex justify-content-between gap-2">
+                    <span>@item.ProductoCandy!.Nombre × @item.Cantidad</span>
+                    <span class="horario">@item.Subtotal.ToString("C0")</span>
+                </li>
+            }
+        </ul>
+        <div class="d-flex justify-content-between border-top pt-2">
+            <span class="text-muted">Subtotal candy</span>
+            <span class="horario">@Model.ItemsCandy.Sum(i => i.Subtotal).ToString("C0")</span>
+        </div>
+    </section>
+}
+
+@if (porFuncion.Count > 1 || Model.ItemsCandy.Count > 0)
 {
     <p class="fs-5">Total de la compra: <strong class="horario">@Model.Total.ToString("C0")</strong></p>
 }

@@ -222,6 +222,36 @@ namespace AppCine.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AppCine.Models.ItemCandy", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Cantidad")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CompraId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("PrecioUnitario")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<int>("ProductoCandyId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompraId");
+
+                    b.HasIndex("ProductoCandyId");
+
+                    b.ToTable("ItemsCandy");
+                });
+
             modelBuilder.Entity("AppCine.Models.Pelicula", b =>
                 {
                     b.Property<int>("Id")
@@ -397,6 +427,73 @@ namespace AppCine.Data.Migrations
                     b.HasDiscriminator<string>("Discriminator").HasValue("Persona");
 
                     b.UseTphMappingStrategy();
+                });
+
+            modelBuilder.Entity("AppCine.Models.ProductoCandy", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Activo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<decimal>("Precio")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Nombre")
+                        .IsUnique();
+
+                    b.ToTable("ProductosCandy");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Activo = true,
+                            Nombre = "Pochoclos chicos",
+                            Precio = 1500m
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Activo = true,
+                            Nombre = "Pochoclos grandes",
+                            Precio = 2500m
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Activo = true,
+                            Nombre = "Gaseosa 500 ml",
+                            Precio = 1200m
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Activo = true,
+                            Nombre = "Combo pochoclos + gaseosa",
+                            Precio = 3200m
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Activo = true,
+                            Nombre = "Nachos con queso",
+                            Precio = 2000m
+                        });
                 });
 
             modelBuilder.Entity("AppCine.Models.Reparto", b =>
@@ -1002,6 +1099,25 @@ namespace AppCine.Data.Migrations
                     b.Navigation("Sala");
                 });
 
+            modelBuilder.Entity("AppCine.Models.ItemCandy", b =>
+                {
+                    b.HasOne("AppCine.Models.Compra", "Compra")
+                        .WithMany("ItemsCandy")
+                        .HasForeignKey("CompraId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AppCine.Models.ProductoCandy", "ProductoCandy")
+                        .WithMany("Items")
+                        .HasForeignKey("ProductoCandyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Compra");
+
+                    b.Navigation("ProductoCandy");
+                });
+
             modelBuilder.Entity("AppCine.Models.Pelicula", b =>
                 {
                     b.HasOne("AppCine.Models.Director", "Director")
@@ -1069,6 +1185,8 @@ namespace AppCine.Data.Migrations
             modelBuilder.Entity("AppCine.Models.Compra", b =>
                 {
                     b.Navigation("Entradas");
+
+                    b.Navigation("ItemsCandy");
                 });
 
             modelBuilder.Entity("AppCine.Models.Distribuidora", b =>
@@ -1081,6 +1199,11 @@ namespace AppCine.Data.Migrations
                     b.Navigation("Funciones");
 
                     b.Navigation("Repartos");
+                });
+
+            modelBuilder.Entity("AppCine.Models.ProductoCandy", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("AppCine.Models.Sala", b =>

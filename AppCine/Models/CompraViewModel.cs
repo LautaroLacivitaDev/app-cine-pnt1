@@ -1,6 +1,6 @@
 namespace AppCine.Models;
 
-/// <summary>Pantalla de elección de butacas para una función.</summary>
+/// <summary>Pantalla de elección de butacas y candy para una función.</summary>
 public class CompraViewModel
 {
     public required Funcion Funcion { get; init; }
@@ -13,4 +13,10 @@ public class CompraViewModel
 
     /// <summary>Motivo por el que no se puede comprar (edad o función empezada); null si se puede.</summary>
     public string? Bloqueo { get; init; }
+
+    /// <summary>Productos de confitería activos disponibles para agregar.</summary>
+    public IReadOnlyList<ProductoCandy> ProductosCandy { get; init; } = [];
+
+    /// <summary>Cantidades elegidas por producto (id → cantidad), para restaurar al volver con errores.</summary>
+    public IReadOnlyDictionary<int, int> CantidadesCandy { get; init; } = new Dictionary<int, int>();
 }

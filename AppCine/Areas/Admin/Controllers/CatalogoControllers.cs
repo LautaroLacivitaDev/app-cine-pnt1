@@ -96,3 +96,19 @@ public class UsuariosController(CineContext db) : CrudController<Usuario>(db)
 
     protected override string Nombre(Usuario usuario) => usuario.NombreCompleto;
 }
+
+public class ProductosCandyController(CineContext db) : CrudController<ProductoCandy>(db)
+{
+    protected override IQueryable<ProductoCandy> Listado() =>
+        Db.ProductosCandy.Where(p => p.Activo).OrderBy(p => p.Nombre);
+
+    protected override string Nombre(ProductoCandy producto) => producto.Nombre;
+
+    protected override async Task ValidarAsync(ProductoCandy producto)
+    {
+        if (await Db.ProductosCandy.AnyAsync(p => p.Nombre == producto.Nombre && p.Id != producto.Id))
+        {
+            ModelState.AddModelError(nameof(ProductoCandy.Nombre), "Ya existe un producto candy con ese nombre.");
+        }
+    }
+}

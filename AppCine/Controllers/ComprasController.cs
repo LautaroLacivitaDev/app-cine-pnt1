@@ -33,6 +33,7 @@ public class ComprasController(CineContext db) : Controller
         var compra = await db.Compras.AsNoTracking()
             .Include(c => c.Entradas).ThenInclude(e => e.Funcion).ThenInclude(f => f!.Pelicula)
             .Include(c => c.Entradas).ThenInclude(e => e.Funcion).ThenInclude(f => f!.Sala).ThenInclude(s => s!.Sede)
+            .Include(c => c.ItemsCandy).ThenInclude(i => i.ProductoCandy)
             .AsSplitQuery()
             .FirstOrDefaultAsync(c => c.Id == id && c.UsuarioId == usuarioId);
         return compra is null ? NotFound() : View(compra);
@@ -58,16 +59,17 @@ public class ComprasController(CineContext db) : Controller
             Funcion = funcion,
             Ocupadas = await OcupadasAsync(funcion.Id),
             Elegidas = new HashSet<(int, int)>(),
-            Bloqueo = Bloqueo(funcion, usuario)
+            Bloqueo = Bloqueo(funcion, usuario),
+            ProductosCandy = await db.ProductosCandy.Where(p => p.Activo).OrderBy(p => p.Nombre).ToListAsync()
         });
     }
 
     /// <summary>
     /// Confirma la compra. Cada butaca llega como "fila-butaca" (por ejemplo "3-12").
-    /// Compra y entradas se guardan en un solo SaveChanges, así que se graban todas o ninguna.
+    /// El candy llega como candy[id]=cantidad. Todo se guarda en un solo SaveChanges.
     /// </summary>
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Nueva(int id, string[]? butacas)
+    public async Task<IActionResult> Nueva(int id, string[]? butacas, Dictionary<int, int>? candy)
     {
         var funcion = await BuscarFuncionAsync(id);
         if (funcion is null)
@@ -84,6 +86,9 @@ public class ComprasController(CineContext db) : Controller
         var bloqueo = Bloqueo(funcion, usuario);
         var ocupadas = await OcupadasAsync(funcion.Id);
         var elegidas = LeerButacas(butacas ?? [], funcion.Sala!);
+        var productosCandy = await db.ProductosCandy.Where(p => p.Activo).OrderBy(p => p.Nombre).ToListAsync();
+        var cantidadesCandy = candy?.Where(kv => kv.Value > 0).ToDictionary(kv => kv.Key, kv => kv.Value)
+                              ?? new Dictionary<int, int>();
 
         if (elegidas is null)
         {
@@ -109,8 +114,25 @@ public class ComprasController(CineContext db) : Controller
         if (bloqueo is not null || !ModelState.IsValid)
         {
             elegidas.ExceptWith(ocupadas);
-            return View(new CompraViewModel { Funcion = funcion, Ocupadas = ocupadas, Elegidas = elegidas, Bloqueo = bloqueo });
+            return View(new CompraViewModel
+            {
+                Funcion = funcion, Ocupadas = ocupadas, Elegidas = elegidas, Bloqueo = bloqueo,
+                ProductosCandy = productosCandy, CantidadesCandy = cantidadesCandy
+            });
         }
+
+        var itemsCandy = cantidadesCandy
+            .Select(kv =>
+            {
+                var producto = productosCandy.FirstOrDefault(p => p.Id == kv.Key);
+                return producto is null ? null : new ItemCandy
+                {
+                    ProductoCandyId = producto.Id,
+                    Cantidad = Math.Clamp(kv.Value, 1, 20),
+                    PrecioUnitario = producto.Precio
+                };
+            })
+            .Where(i => i is not null).Cast<ItemCandy>().ToList();
 
         var compra = new Compra
         {
@@ -119,9 +141,10 @@ public class ComprasController(CineContext db) : Controller
             Entradas = elegidas
                 .OrderBy(b => b.Fila).ThenBy(b => b.Butaca)
                 .Select(b => new Entrada { FuncionId = funcion.Id, Fila = b.Fila, Butaca = b.Butaca, Precio = funcion.Precio })
-                .ToList()
+                .ToList(),
+            ItemsCandy = itemsCandy
         };
-        compra.Total = compra.Entradas.Sum(e => e.Precio);
+        compra.Total = compra.Entradas.Sum(e => e.Precio) + compra.ItemsCandy.Sum(i => i.Cantidad * i.PrecioUnitario);
         db.Compras.Add(compra);
 
         try
@@ -136,12 +159,21 @@ public class ComprasController(CineContext db) : Controller
             ModelState.AddModelError("butacas", "Alguna de las butacas se acaba de vender. Elegí otras.");
             var actualizadas = await OcupadasAsync(funcion.Id);
             elegidas.ExceptWith(actualizadas);
-            return View(new CompraViewModel { Funcion = funcion, Ocupadas = actualizadas, Elegidas = elegidas });
+            return View(new CompraViewModel
+            {
+                Funcion = funcion, Ocupadas = actualizadas, Elegidas = elegidas,
+                ProductosCandy = productosCandy, CantidadesCandy = cantidadesCandy
+            });
         }
 
-        TempData["Aviso"] = compra.Entradas.Count == 1
-            ? $"¡Listo! Compraste 1 entrada para «{funcion.Pelicula!.Titulo}»."
-            : $"¡Listo! Compraste {compra.Entradas.Count} entradas para «{funcion.Pelicula!.Titulo}».";
+        var entradas = compra.Entradas.Count;
+        var msg = entradas == 1 ? "1 entrada" : $"{entradas} entradas";
+        if (compra.ItemsCandy.Count > 0)
+        {
+            msg += " y candy";
+        }
+
+        TempData["Aviso"] = $"¡Listo! Compraste {msg} para «{funcion.Pelicula!.Titulo}».";
         return RedirectToAction(nameof(Detalle), new { id = compra.Id });
     }
 
