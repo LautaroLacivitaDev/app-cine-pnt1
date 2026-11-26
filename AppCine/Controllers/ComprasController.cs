@@ -67,9 +67,11 @@ public class ComprasController(CineContext db) : Controller
     /// <summary>
     /// Confirma la compra. Cada butaca llega como "fila-butaca" (por ejemplo "3-12").
     /// El candy llega como candy[id]=cantidad. Todo se guarda en un solo SaveChanges.
+    /// El prefijo explícito evita que, si no llega ningún candy[...], el binder intente leer
+    /// todo el formulario (__RequestVerificationToken, butacas) como claves int y ensucie el ModelState.
     /// </summary>
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Nueva(int id, string[]? butacas, Dictionary<int, int>? candy)
+    public async Task<IActionResult> Nueva(int id, string[]? butacas, [Bind(Prefix = "candy")] Dictionary<int, int>? candy)
     {
         var funcion = await BuscarFuncionAsync(id);
         if (funcion is null)
